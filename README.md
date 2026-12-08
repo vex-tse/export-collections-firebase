@@ -135,15 +135,26 @@ npm run preview
 El archivo [firestore.rules](./firestore.rules) permite que un usuario autenticado lea el documento de `allowusers` cuyo campo `uid` coincida con su propia identidad. La creación, modificación y eliminación desde el cliente están prohibidas.
 
 Tener el archivo en este repositorio no significa que ya esté activo en Firebase.
-Para publicar las reglas en el proyecto seleccionado con Firebase CLI:
+Para publicar las reglas desde la raíz del repositorio, instala Firebase CLI de
+forma global y autentícate con una cuenta que tenga permiso para desplegar reglas:
 
 ```bash
-firebase deploy --only firestore:rules
+npm install -g firebase-tools
+firebase login
 ```
 
-El proyecto debe estar asociado previamente al proyecto de Firebase correcto.
-Después del despliegue, comprueba en Firebase Console que estas reglas estén
-activas y que Firestore ya no esté en modo de prueba.
+Luego ejecuta el script npm con el ID exacto del proyecto de destino. El ejemplo
+publica el archivo [firestore.rules](./firestore.rules) en `base-de-pruebas-aagb`:
+
+```bash
+npm run deploy:rules -- --project base-de-pruebas-aagb
+```
+
+El script ejecuta `firebase deploy --only firestore:rules`, que compila y publica
+las reglas directamente en Firestore sin necesidad de presionar el botón de
+publicación en Firebase Console. Para otro proyecto, reemplaza el ID del ejemplo
+por el ID correspondiente. Después del despliegue, puedes verificar el estado en
+Firebase Console.
 
 ## Arquitectura
 

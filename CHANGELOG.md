@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Added `npm run deploy:rules -- --project <PROJECT_ID>` to publish the repository's Firestore rules directly with Firebase CLI. Verified on 2026-12-08 against `base-de-pruebas-aagb`: the rules compiled successfully and Firebase CLI reported the `cloud.firestore` release complete. The local stable rules already matched the deployed ruleset, so no rules content was changed by this verification.
 - Login notices distinguish an unregistered UID, an invalid role, other authorization failures, and Google sign-in popup cancellations.
 - Authorization now matches the authenticated Firebase UID against the `uid` field in `allowusers`.
 - Firestore rules allow reads only for the matching authenticated UID and continue to deny client-side writes.
@@ -18,3 +19,4 @@
 ### Migration note
 
 - Each authorized `allowusers` document must contain a `uid` string matching the corresponding Firebase Authentication user before UID-based authorization can succeed.
+- The production verification published only the stable rules; a temporary rules change and its subsequent rollback were intentionally not performed. Those steps remain unverified.
