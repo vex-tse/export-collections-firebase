@@ -12,6 +12,7 @@ La aplicación autentica usuarios, consulta el registro de autorización en Fire
 | Implementado | Verificación de usuarios mediante la colección `allowusers` |
 | Implementado | Roles `admin`, `editor` y `viewer` |
 | Implementado | Interfaz demostrativa de `/export` |
+| Implementado | Catálogo público de proyectos Firebase actualizado por GitHub Actions |
 | No disponible | Lectura real de colecciones de Firestore |
 | No disponible | Generación o descarga de CSV, JSON o Excel |
 
@@ -23,6 +24,7 @@ La exportación y las selecciones mostradas en la interfaz son capacidades futur
 - Firebase JS SDK 13
 - Firebase Authentication con Google
 - Cloud Firestore
+- Firebase Management API para generar el catálogo público de proyectos
 - TypeScript
 - Firebase CLI
 
@@ -112,6 +114,22 @@ npm run preview
 
 `npm run build` genera la compilación de producción y `npm run preview` permite previsualizarla localmente.
 
+### Catálogo de proyectos Firebase
+
+`/export` carga `public/data/firebase-projects.json` tanto en localhost como en producción. La lista se genera desde Firebase Management API y solo contiene proyectos activos accesibles a la identidad del refresh token; esto no implica que la identidad tenga necesariamente el rol Owner. La selección es informativa y no concede acceso a Firestore.
+
+La sincronización se ejecuta manualmente desde **Actions → Sync Firebase project catalog → Run workflow** o automáticamente cada lunes. Para habilitarla:
+
+1. Habilita Firebase Management API en el proyecto de Google Cloud usado para OAuth.
+2. Para una automatización de una sola cuenta, crea una aplicación OAuth en **Personal mode**, con la cuenta propietaria designada como creadora. Este modo es exclusivo de esa cuenta y no puede convertirse luego a External o Internal. No uses External en **Testing**: Google hace caducar sus refresh tokens a los siete días para scopes distintos al subconjunto de perfil/correo.
+3. Autoriza el scope mínimo `https://www.googleapis.com/auth/firebase.readonly` y obtén un refresh token para uso offline con el cliente OAuth de esa aplicación. No realices el flujo OAuth desde localhost.
+4. Guarda `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `GOOGLE_OAUTH_REFRESH_TOKEN` como **GitHub Actions secrets** del repositorio. No los añadas a `.env`, al JSON ni al código.
+5. Asegúrate de que Actions tenga permiso de escritura de contenido para que el workflow pueda versionar el JSON actualizado.
+
+El modo Personal evita el vencimiento de siete días de Testing, pero no hace que un refresh token sea indefinido: Google indica que puede dejar de funcionar si se revoca, permanece sin uso por seis meses, se excede el límite de tokens de la cuenta/cliente o una política de Google Workspace lo invalida. Si deja de funcionar, vuelve a autorizar la cuenta y actualiza el secret. `OWNER_GOOGLE_EMAIL` no es necesario: la identidad la determina el refresh token, y no se solicita un scope adicional para verificar un correo.
+
+Consulta la [guía de OAuth de Google](https://support.google.com/cloud/answer/15549945) para el modo Personal y la [documentación de caducidad de tokens](https://developers.google.com/identity/protocols/oauth2#expiration) para sus excepciones y límites.
+
 ## Uso
 
 1. Abre la página principal.
@@ -159,10 +177,13 @@ Firebase Console.
 ## Arquitectura
 
 - `src/pages/index.astro` presenta el inicio de sesión.
-- `src/pages/export.astro` verifica la sesión y muestra la interfaz demostrativa.
+- `src/pages/export.astro` verifica la sesión, carga el catálogo público y muestra la interfaz demostrativa.
 - `src/lib/firebase/config.ts` valida la configuración e inicializa Firebase de forma diferida.
 - `src/lib/firebase.ts` reexporta la API de configuración de Firebase.
 - `src/lib/firebase/auth.ts` inicia sesión y valida el usuario contra `allowusers`.
+- `scripts/sync-firebase-projects.mjs` renueva el token OAuth y obtiene las páginas del catálogo desde Firebase Management API.
+- `.github/workflows/sync-firebase-projects.yml` programa la sincronización y versiona cambios en el JSON.
+- `public/data/firebase-projects.json` contiene el catálogo público que consume la web.
 - `firestore.rules` controla el acceso a los documentos de autorización.
 
 Flujo principal:

@@ -39,6 +39,16 @@ import Layout from '../layouts/Layout.astro';
 			<section class="export-card" aria-label="Opciones de demostración">
 				<div class="field-grid">
 					<div class="field">
+						<label for="firebase-project">Proyecto Firebase</label>
+						<select id="firebase-project" name="firebase-project" disabled>
+							<option value="" selected disabled>Cargando proyectos...</option>
+						</select>
+						<p class="project-catalog-status" id="project-catalog-status" role="status" aria-live="polite">
+							El catálogo es público; seleccionar un proyecto no concede acceso a sus datos.
+						</p>
+					</div>
+
+					<div class="field">
 						<label for="database">Base de datos</label>
 						<select id="database" name="database" disabled>
 							<option value="" selected disabled>Selecciona una base de datos</option>
@@ -107,6 +117,10 @@ import Layout from '../layouts/Layout.astro';
 	const signOutButton = document.querySelector<HTMLButtonElement>('#sign-out');
 	const demoExportButton = document.querySelector<HTMLButtonElement>('#demo-export');
 	const demoFeedback = document.querySelector<HTMLParagraphElement>('#demo-feedback');
+	const firebaseProjectSelect =
+		document.querySelector<HTMLSelectElement>('#firebase-project');
+	const projectCatalogStatus =
+		document.querySelector<HTMLParagraphElement>('#project-catalog-status');
 
 	if (
 		!demoPage ||
@@ -114,14 +128,76 @@ import Layout from '../layouts/Layout.astro';
 		!userEmail ||
 		!signOutButton ||
 		!demoExportButton ||
-		!demoFeedback
+		!demoFeedback ||
+		!firebaseProjectSelect ||
+		!projectCatalogStatus
 	) {
 		throw new Error('No se encontraron los controles de la página de demostración.');
 	}
 
+	const projectSelect = firebaseProjectSelect;
+	const catalogStatus = projectCatalogStatus;
 	const formControls = demoPage.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
 		'button, select',
 	);
+
+	function isRecord(value: unknown): value is Record<string, unknown> {
+		return typeof value === 'object' && value !== null && !Array.isArray(value);
+	}
+
+	async function loadFirebaseProjects(): Promise<boolean> {
+		try {
+			const response = await fetch('/data/firebase-projects.json', { cache: 'no-store' });
+			if (!response.ok) {
+				throw new Error(`El catálogo de proyectos no está disponible (HTTP ${response.status}).`);
+			}
+
+			const catalog: unknown = await response.json();
+			if (!isRecord(catalog) || !Array.isArray(catalog.projects)) {
+				throw new Error('El catálogo de proyectos tiene un formato no válido.');
+			}
+
+			const projects = new Map<string, string>();
+			for (const project of catalog.projects) {
+				if (
+					!isRecord(project) ||
+					typeof project.projectId !== 'string' ||
+					!project.projectId.trim() ||
+					typeof project.displayName !== 'string' ||
+					!project.displayName.trim()
+				) {
+					continue;
+				}
+
+				projects.set(project.projectId.trim(), project.displayName.trim());
+			}
+
+			projectSelect.replaceChildren(
+				new Option('Selecciona un proyecto Firebase', '', true, true),
+			);
+			for (const [projectId, displayName] of projects) {
+				projectSelect.add(new Option(`${displayName} (${projectId})`, projectId));
+			}
+
+			if (projects.size === 0) {
+				catalogStatus.textContent =
+					'No hay proyectos en el catálogo. Ejecuta la sincronización de GitHub Actions.';
+				return false;
+			}
+
+			const projectLabel = projects.size === 1 ? 'proyecto disponible' : 'proyectos disponibles';
+			catalogStatus.textContent = `${projects.size} ${projectLabel} en el catálogo público.`;
+			return true;
+		} catch (error) {
+			console.error('No se pudo cargar el catálogo público de proyectos Firebase.', error);
+			catalogStatus.textContent =
+				'No se pudo cargar el catálogo de proyectos. Inténtalo más tarde.';
+			projectSelect.replaceChildren(
+				new Option('Catálogo no disponible', '', true, true),
+			);
+			return false;
+		}
+	}
 
 	function getAuthNotificationReason(
 		error: unknown,
@@ -170,10 +246,13 @@ import Layout from '../layouts/Layout.astro';
 						demoFeedback.textContent = 'Tu rol es viewer: puedes consultar la vista, pero no exportar datos.';
 					}
 
+					const projectsLoaded = await loadFirebaseProjects();
 					for (const control of formControls) {
-						if (control !== demoExportButton || authorizedSession.role !== 'viewer') {
-							control.disabled = false;
+						if (control === demoExportButton && authorizedSession.role === 'viewer') {
+							continue;
 						}
+						control.disabled =
+							control === projectSelect ? !projectsLoaded : false;
 					}
 					sessionLoading.hidden = true;
 					demoPage.setAttribute('aria-busy', 'false');
@@ -401,6 +480,13 @@ import Layout from '../layouts/Layout.astro';
 		color: #34445a;
 		font-size: 13px;
 		font-weight: 600;
+	}
+
+	.project-catalog-status {
+		margin: 8px 0 0;
+		color: #718095;
+		font-size: 12px;
+		line-height: 1.5;
 	}
 
 	.field select {
