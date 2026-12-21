@@ -10,7 +10,8 @@ on:
       - scripts/sync-firebase-projects.mjs
       - package.json
   schedule:
-    - cron: '17 6 * * 1'
+    - cron: '0 0 * * *'
+      timezone: America/Guatemala
 
 permissions:
   contents: write
@@ -25,6 +26,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: develop
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -50,4 +53,4 @@ jobs:
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "chore: sync Firebase project catalog"
-          git push
+          git push origin HEAD:develop
