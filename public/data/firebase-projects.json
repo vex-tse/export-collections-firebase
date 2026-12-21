@@ -1,3 +1,12 @@
 {
-  "projects": []
+  "projects": [
+    {
+      "projectId": "registro-paises",
+      "displayName": "registro-paises"
+    },
+    {
+      "projectId": "registro-prueba-puestos",
+      "displayName": "Registro-prueba-puestos"
+    }
+  ]
 }
