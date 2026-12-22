@@ -1,6 +1,10 @@
 {
   "projects": [
     {
+      "projectId": "registro-de-equipo-b3496",
+      "displayName": "registro-de-equipo"
+    },
+    {
       "projectId": "registro-paises",
       "displayName": "registro-paises"
     },
